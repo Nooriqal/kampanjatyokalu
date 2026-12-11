@@ -349,3 +349,16 @@ input:focus {
   width: 100%;
   justify-content: flex-end;
 }
+@media (max-width: 800px) {
+  .tilastot {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .tilasto {
+    padding: 1rem;
+  }
+
+  .tilasto-luku {
+    font-size: 1.4rem;
+  }
+}
