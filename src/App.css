@@ -427,3 +427,56 @@ textarea:focus {
 .kortti {
   scroll-margin-top: 1rem;
 }
+.takaisin {
+  align-self: flex-start;
+  padding: 0;
+  background: none;
+  border: none;
+  color: var(--vari);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.takaisin:hover {
+  text-decoration: underline;
+}
+
+.rivi-linkki {
+  padding: 0;
+  background: none;
+  border: none;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.rivi-linkki:hover .rivi-nimi {
+  color: var(--vari);
+  text-decoration: underline;
+}
+
+.merkit-rivi {
+  display: flex;
+  gap: 0.5rem;
+  margin-bottom: 1.25rem;
+}
+
+.tiedot {
+  display: grid;
+  grid-template-columns: 8rem 1fr;
+  gap: 0.75rem 1rem;
+  margin: 0 0 1.5rem;
+}
+
+.tiedot dt {
+  color: var(--teksti-heikko);
+  font-size: 0.875rem;
+}
+
+.tiedot dd {
+  margin: 0;
+  font-weight: 500;
+  white-space: pre-wrap;
+}
