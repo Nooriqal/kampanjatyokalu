@@ -1,5 +1,20 @@
+import 'dotenv/config'
 import express from 'express'
 import cors from 'cors'
+import pg from 'pg'
+
+const { Pool, types } = pg
+
+// PostgreSQL palauttaa DATE-sarakkeet oletuksena Date-olioina.
+// Tämä pitää ne tekstinä muodossa 2026-12-01.
+types.setTypeParser(1082, (arvo) => arvo)
+
+if (!process.env.DATABASE_URL) {
+  console.error('DATABASE_URL puuttuu .env-tiedostosta.')
+  process.exit(1)
+}
+
+const pool = new Pool({ connectionString: process.env.DATABASE_URL })
 
 type Kampanja = {
   id: number
@@ -26,36 +41,9 @@ type KampanjaSyote = {
   era?: number
 }
 
-let kampanjat: Kampanja[] = [
-  {
-    id: 1,
-    nimi: 'Joulukampanja',
-    tuote: 'Fazerin sininen 200 g',
-    hintaSentteina: 349,
-    alennus: 20,
-    alku: '2026-12-01',
-    loppu: '2026-12-24',
-    lisatiedot: 'Hyllynpäätyesittely. Mainos asiakaslehdessä viikolla 49.',
-    era: 500,
-    myyty: 320,
-    hyvaksytty: true,
-  },
-  {
-    id: 2,
-    nimi: 'Tammikuun ale',
-    tuote: 'Valio Oltermanni 900 g',
-    hintaSentteina: 1299,
-    alennus: 15,
-    alku: '2026-12-27',
-    loppu: '2027-01-15',
-    lisatiedot: 'Toimittaja vahvistaa toimitusmäärän viikolla 51.',
-    era: 300,
-    myyty: 0,
-    hyvaksytty: false,
-  },
-]
-
-let seuraavaId = 3
+// Tietokannassa sarake on hinta_sentteina, koodissa hintaSentteina
+const SARAKKEET = `id, nimi, tuote, hinta_sentteina AS "hintaSentteina", alennus,
+  alku, loppu, lisatiedot, era, myyty, hyvaksytty`
 
 function tarkista(syote: KampanjaSyote): string {
   const { nimi, tuote, hintaSentteina, alennus, alku, loppu, era } = syote
@@ -90,22 +78,25 @@ app.use(cors())
 app.use(express.json())
 
 // Hae kaikki kampanjat
-app.get('/api/kampanjat', (_req, res) => {
-  res.json(kampanjat)
+app.get('/api/kampanjat', async (_req, res) => {
+  const tulos = await pool.query<Kampanja>(`SELECT ${SARAKKEET} FROM kampanjat ORDER BY alku`)
+  res.json(tulos.rows)
 })
 
 // Hae yksi kampanja
-app.get('/api/kampanjat/:id', (req, res) => {
-  const kampanja = kampanjat.find((k) => k.id === Number(req.params.id))
-  if (!kampanja) {
+app.get('/api/kampanjat/:id', async (req, res) => {
+  const tulos = await pool.query<Kampanja>(`SELECT ${SARAKKEET} FROM kampanjat WHERE id = $1`, [
+    Number(req.params.id),
+  ])
+  if (tulos.rowCount === 0) {
     res.status(404).json({ virhe: 'Kampanjaa ei löytynyt.' })
     return
   }
-  res.json(kampanja)
+  res.json(tulos.rows[0])
 })
 
 // Lisää kampanja
-app.post('/api/kampanjat', (req, res) => {
+app.post('/api/kampanjat', async (req, res) => {
   const syote: KampanjaSyote = req.body
   const virhe = tarkista(syote)
   if (virhe) {
@@ -113,28 +104,29 @@ app.post('/api/kampanjat', (req, res) => {
     return
   }
 
-  const uusi: Kampanja = {
-    id: seuraavaId++,
-    nimi: syote.nimi!.trim(),
-    tuote: syote.tuote!.trim(),
-    hintaSentteina: syote.hintaSentteina!,
-    alennus: syote.alennus!,
-    alku: syote.alku!,
-    loppu: syote.loppu!,
-    lisatiedot: (syote.lisatiedot ?? '').trim().slice(0, 300),
-    era: syote.era!,
-    myyty: 0,
-    hyvaksytty: false,
-  }
-  kampanjat.push(uusi)
-  res.status(201).json(uusi)
+  const tulos = await pool.query<Kampanja>(
+    `INSERT INTO kampanjat (nimi, tuote, hinta_sentteina, alennus, alku, loppu, lisatiedot, era)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+     RETURNING ${SARAKKEET}`,
+    [
+      syote.nimi!.trim(),
+      syote.tuote!.trim(),
+      syote.hintaSentteina,
+      syote.alennus,
+      syote.alku,
+      syote.loppu,
+      (syote.lisatiedot ?? '').trim().slice(0, 300),
+      syote.era,
+    ],
+  )
+  res.status(201).json(tulos.rows[0])
 })
 
 // Muokkaa kampanjaa
-app.put('/api/kampanjat/:id', (req, res) => {
+app.put('/api/kampanjat/:id', async (req, res) => {
   const id = Number(req.params.id)
-  const vanha = kampanjat.find((k) => k.id === id)
-  if (!vanha) {
+  const vanha = await pool.query<{ myyty: number }>('SELECT myyty FROM kampanjat WHERE id = $1', [id])
+  if (vanha.rowCount === 0) {
     res.status(404).json({ virhe: 'Kampanjaa ei löytynyt.' })
     return
   }
@@ -145,77 +137,106 @@ app.put('/api/kampanjat/:id', (req, res) => {
     res.status(400).json({ virhe })
     return
   }
-  if (syote.era! < vanha.myyty) {
+
+  const myyty = vanha.rows[0].myyty
+  if (syote.era! < myyty) {
     res.status(400).json({
-      virhe: `Kampanjaerä ei voi olla pienempi kuin jo myyty määrä (${vanha.myyty} kpl).`,
+      virhe: `Kampanjaerä ei voi olla pienempi kuin jo myyty määrä (${myyty} kpl).`,
     })
     return
   }
 
-  const paivitetty: Kampanja = {
-    ...vanha,
-    nimi: syote.nimi!.trim(),
-    tuote: syote.tuote!.trim(),
-    hintaSentteina: syote.hintaSentteina!,
-    alennus: syote.alennus!,
-    alku: syote.alku!,
-    loppu: syote.loppu!,
-    lisatiedot: (syote.lisatiedot ?? '').trim().slice(0, 300),
-    era: syote.era!,
-    hyvaksytty: false,
-  }
-  kampanjat = kampanjat.map((k) => (k.id === id ? paivitetty : k))
-  res.json(paivitetty)
+  const tulos = await pool.query<Kampanja>(
+    `UPDATE kampanjat
+     SET nimi = $1, tuote = $2, hinta_sentteina = $3, alennus = $4,
+         alku = $5, loppu = $6, lisatiedot = $7, era = $8, hyvaksytty = false
+     WHERE id = $9
+     RETURNING ${SARAKKEET}`,
+    [
+      syote.nimi!.trim(),
+      syote.tuote!.trim(),
+      syote.hintaSentteina,
+      syote.alennus,
+      syote.alku,
+      syote.loppu,
+      (syote.lisatiedot ?? '').trim().slice(0, 300),
+      syote.era,
+      id,
+    ],
+  )
+  res.json(tulos.rows[0])
 })
 
 // Hyväksy kampanja
-app.patch('/api/kampanjat/:id/hyvaksy', (req, res) => {
-  const kampanja = kampanjat.find((k) => k.id === Number(req.params.id))
-  if (!kampanja) {
+app.patch('/api/kampanjat/:id/hyvaksy', async (req, res) => {
+  const tulos = await pool.query<Kampanja>(
+    `UPDATE kampanjat SET hyvaksytty = true WHERE id = $1 RETURNING ${SARAKKEET}`,
+    [Number(req.params.id)],
+  )
+  if (tulos.rowCount === 0) {
     res.status(404).json({ virhe: 'Kampanjaa ei löytynyt.' })
     return
   }
-  kampanja.hyvaksytty = true
-  res.json(kampanja)
+  res.json(tulos.rows[0])
 })
 
 // Kirjaa myyntiä
-app.patch('/api/kampanjat/:id/myynti', (req, res) => {
-  const kampanja = kampanjat.find((k) => k.id === Number(req.params.id))
-  if (!kampanja) {
-    res.status(404).json({ virhe: 'Kampanjaa ei löytynyt.' })
-    return
-  }
-
+app.patch('/api/kampanjat/:id/myynti', async (req, res) => {
+  const id = Number(req.params.id)
   const maara = req.body.maara
   if (typeof maara !== 'number' || !Number.isInteger(maara) || maara < 1) {
     res.status(400).json({ virhe: 'Anna myyty määrä (vähintään 1 kpl).' })
     return
   }
 
-  const jaljella = kampanja.era - kampanja.myyty
+  const nyt = await pool.query<{ era: number; myyty: number }>(
+    'SELECT era, myyty FROM kampanjat WHERE id = $1',
+    [id],
+  )
+  if (nyt.rowCount === 0) {
+    res.status(404).json({ virhe: 'Kampanjaa ei löytynyt.' })
+    return
+  }
+
+  const jaljella = nyt.rows[0].era - nyt.rows[0].myyty
   if (maara > jaljella) {
     res.status(400).json({ virhe: `Erässä on jäljellä vain ${jaljella} kpl.` })
     return
   }
 
-  kampanja.myyty += maara
-  res.json(kampanja)
+  const tulos = await pool.query<Kampanja>(
+    `UPDATE kampanjat SET myyty = myyty + $1 WHERE id = $2 RETURNING ${SARAKKEET}`,
+    [maara, id],
+  )
+  res.json(tulos.rows[0])
 })
 
 // Poista kampanja
-app.delete('/api/kampanjat/:id', (req, res) => {
-  const id = Number(req.params.id)
-  if (!kampanjat.some((k) => k.id === id)) {
+app.delete('/api/kampanjat/:id', async (req, res) => {
+  const tulos = await pool.query('DELETE FROM kampanjat WHERE id = $1', [Number(req.params.id)])
+  if (tulos.rowCount === 0) {
     res.status(404).json({ virhe: 'Kampanjaa ei löytynyt.' })
     return
   }
-  kampanjat = kampanjat.filter((k) => k.id !== id)
   res.status(204).end()
 })
 
+// Jos jokin menee pieleen (esim. tietokanta ei vastaa), palautetaan 500
+app.use(
+  (virhe: unknown, _req: express.Request, res: express.Response, _next: express.NextFunction) => {
+    console.error(virhe)
+    res.status(500).json({ virhe: 'Palvelimella tapahtui virhe.' })
+  },
+)
+
 const PORTTI = 3001
 
-app.listen(PORTTI, () => {
+app.listen(PORTTI, async () => {
   console.log(`Palvelin käynnissä: http://localhost:${PORTTI}`)
+  try {
+    await pool.query('SELECT 1')
+    console.log('Tietokantayhteys OK ✅')
+  } catch (virhe) {
+    console.error('Tietokantaan ei saada yhteyttä ❌', virhe)
+  }
 })
