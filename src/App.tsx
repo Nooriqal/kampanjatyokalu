@@ -13,12 +13,15 @@ type Tila = 'Käynnissä' | 'Tulossa' | 'Päättynyt'
 type Suodatin = 'Kaikki' | Tila | 'Odottaa'
 
 const tilaLuokka: Record<Tila, string> = {
-  'Käynnissä': 'tila tila-kaynnissa',
-  'Tulossa': 'tila tila-tulossa',
-  'Päättynyt': 'tila tila-paattynyt',
+  Käynnissä: 'tila tila-kaynnissa',
+  Tulossa: 'tila tila-tulossa',
+  Päättynyt: 'tila tila-paattynyt',
 }
 
-const euroMuoto = new Intl.NumberFormat('fi-FI', { style: 'currency', currency: 'EUR' })
+const euroMuoto = new Intl.NumberFormat('fi-FI', {
+  style: 'currency',
+  currency: 'EUR',
+})
 
 function euroina(sentit: number): string {
   return euroMuoto.format(sentit / 100)
@@ -103,6 +106,7 @@ function App() {
   const [loppu, setLoppu] = useState('')
   const [lisatiedot, setLisatiedot] = useState('')
   const [virhe, setVirhe] = useState('')
+  const [onnistui, setOnnistui] = useState('')
 
   const [poistettu, setPoistettu] = useState<Poistettu | null>(null)
 
@@ -154,6 +158,7 @@ function App() {
   }
 
   async function lisaaKampanja() {
+    setOnnistui('')
     const viesti = tarkista(nimi, tuote, hinta, alennus, alku, loppu, era)
     if (viesti) {
       setVirhe(viesti)
@@ -182,6 +187,8 @@ function App() {
       setLoppu('')
       setLisatiedot('')
       setVirhe('')
+      setOnnistui(`Kampanja ${uusi.nimi} lisätty.`)
+      setTimeout(() => setOnnistui(''), 4000)
     } catch (e) {
       setVirhe(virheViesti(e))
     }
@@ -361,11 +368,7 @@ function App() {
   const muokkausLomake = (
     <div className="muokkaus">
       <input placeholder="Nimi" value={muokNimi} onChange={(e) => setMuokNimi(e.target.value)} />
-      <input
-        placeholder="Tuote"
-        value={muokTuote}
-        onChange={(e) => setMuokTuote(e.target.value)}
-      />
+      <input placeholder="Tuote" value={muokTuote} onChange={(e) => setMuokTuote(e.target.value)} />
       <input
         type="number"
         min="0.01"
@@ -708,11 +711,7 @@ function App() {
                     </label>
                     <label>
                       Päättyy
-                      <input
-                        type="date"
-                        value={loppu}
-                        onChange={(e) => setLoppu(e.target.value)}
-                      />
+                      <input type="date" value={loppu} onChange={(e) => setLoppu(e.target.value)} />
                     </label>
                   </div>
 
@@ -730,6 +729,7 @@ function App() {
                   </label>
 
                   {virhe && <p className="virhe">{virhe}</p>}
+                  {onnistui && <p className="onnistui">{onnistui}</p>}
 
                   <button type="submit" className="painike-paa">
                     Lisää kampanja
