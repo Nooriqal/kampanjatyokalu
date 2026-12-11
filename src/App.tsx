@@ -31,6 +31,10 @@ function App() {
     setLoppu('')
   }
 
+  function poistaKampanja(id: number) {
+    setKampanjat(kampanjat.filter((k) => k.id !== id))
+  }
+
   return (
     <main>
       <h1>Kampanjatyökalu</h1>
@@ -38,26 +42,37 @@ function App() {
 
       <h2>Lisää kampanja</h2>
       <form
+        className="kampanjalomake"
         onSubmit={(e) => {
           e.preventDefault()
           lisaaKampanja()
         }}
       >
-        <input
-          placeholder="Kampanjan nimi"
-          value={nimi}
-          onChange={(e) => setNimi(e.target.value)}
-        />
-        <input type="date" value={alku} onChange={(e) => setAlku(e.target.value)} />
-        <input type="date" value={loppu} onChange={(e) => setLoppu(e.target.value)} />
-        <button type="submit">Lisää</button>
+        <label>
+          Nimi
+          <input
+            placeholder="Esim. Kevätkampanja"
+            value={nimi}
+            onChange={(e) => setNimi(e.target.value)}
+          />
+        </label>
+        <label>
+          Alkaa
+          <input type="date" value={alku} onChange={(e) => setAlku(e.target.value)} />
+        </label>
+        <label>
+          Päättyy
+          <input type="date" value={loppu} onChange={(e) => setLoppu(e.target.value)} />
+        </label>
+        <button type="submit">Lisää kampanja</button>
       </form>
 
       <h2>Kampanjat</h2>
       <ul className="kampanjalista">
         {kampanjat.map((kampanja) => (
           <li key={kampanja.id}>
-            <strong>{kampanja.nimi}</strong>: {kampanja.alku} – {kampanja.loppu}
+            <strong>{kampanja.nimi}</strong>: {kampanja.alku} – {kampanja.loppu}{' '}
+            <button onClick={() => poistaKampanja(kampanja.id)}>Poista</button>
           </li>
         ))}
       </ul>
