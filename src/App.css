@@ -480,3 +480,8 @@ textarea:focus {
   font-weight: 500;
   white-space: pre-wrap;
 }
+@media (max-width: 800px) {
+  .tiedot {
+    grid-template-columns: 6rem 1fr;
+  }
+}

@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import './App.css'
 
 type Kampanja = {
@@ -109,7 +109,22 @@ function tarkista(
 }
 
 function App() {
-  const [kampanjat, setKampanjat] = useState<Kampanja[]>(alkuKampanjat)
+    const [kampanjat, setKampanjat] = useState<Kampanja[]>(() => {
+    try {
+      const tallennettu = localStorage.getItem('kampanjat')
+      return tallennettu ? JSON.parse(tallennettu) : alkuKampanjat
+    } catch {
+      return alkuKampanjat
+    }
+  })
+
+  useEffect(() => {
+    try {
+      localStorage.setItem('kampanjat', JSON.stringify(kampanjat))
+    } catch {
+      // Tallennus ei onnistunut, mutta sovellus toimii silti
+    }
+  }, [kampanjat])
   const [suodatin, setSuodatin] = useState<Suodatin>('Kaikki')
   const [valittuId, setValittuId] = useState<number | null>(null)
 
