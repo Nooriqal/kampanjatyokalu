@@ -58,7 +58,11 @@ function tarkista(syote: KampanjaSyote): string {
   ) {
     return 'Täytä kaikki pakolliset kentät.'
   }
-  if (typeof hintaSentteina !== 'number' || !Number.isInteger(hintaSentteina) || hintaSentteina < 1) {
+  if (
+    typeof hintaSentteina !== 'number' ||
+    !Number.isInteger(hintaSentteina) ||
+    hintaSentteina < 1
+  ) {
     return 'Hinnan pitää olla yli 0 €.'
   }
   if (typeof alennus !== 'number' || alennus < 1 || alennus > 100) {
@@ -77,7 +81,23 @@ const app = express()
 app.use(cors())
 app.use(express.json())
 
-// Hae kaikki kampanjat
+type Tuote = {
+  id: number
+  ean: string
+  nimi: string
+  toimittaja: string
+  hintaSentteina: number
+}
+
+// Hae tuoterekisteri
+app.get('/api/tuotteet', async (_req, res) => {
+  const tulos = await pool.query<Tuote>(
+    `SELECT id, ean, nimi, toimittaja, hinta_sentteina AS "hintaSentteina"
+     FROM tuotteet
+     ORDER BY nimi`,
+  )
+  res.json(tulos.rows)
+}) // Hae kaikki kampanjat
 app.get('/api/kampanjat', async (_req, res) => {
   const tulos = await pool.query<Kampanja>(`SELECT ${SARAKKEET} FROM kampanjat ORDER BY alku`)
   res.json(tulos.rows)
@@ -125,7 +145,9 @@ app.post('/api/kampanjat', async (req, res) => {
 // Muokkaa kampanjaa
 app.put('/api/kampanjat/:id', async (req, res) => {
   const id = Number(req.params.id)
-  const vanha = await pool.query<{ myyty: number }>('SELECT myyty FROM kampanjat WHERE id = $1', [id])
+  const vanha = await pool.query<{ myyty: number }>('SELECT myyty FROM kampanjat WHERE id = $1', [
+    id,
+  ])
   if (vanha.rowCount === 0) {
     res.status(404).json({ virhe: 'Kampanjaa ei löytynyt.' })
     return
