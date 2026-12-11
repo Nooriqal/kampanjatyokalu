@@ -12,7 +12,16 @@ type Kampanja = {
   hyvaksytty: boolean
 }
 
-const kampanjat: Kampanja[] = [
+type KampanjaSyote = {
+  nimi?: string
+  tuote?: string
+  alennus?: number
+  alku?: string
+  loppu?: string
+  lisatiedot?: string
+}
+
+let kampanjat: Kampanja[] = [
   {
     id: 1,
     nimi: 'Joulukampanja',
@@ -35,12 +44,116 @@ const kampanjat: Kampanja[] = [
   },
 ]
 
+let seuraavaId = 3
+
+function tarkista(syote: KampanjaSyote): string {
+  const { nimi, tuote, alennus, alku, loppu } = syote
+  if (!nimi || !tuote || alennus === undefined || !alku || !loppu) {
+    return 'Täytä kaikki pakolliset kentät.'
+  }
+  if (typeof alennus !== 'number' || alennus < 1 || alennus > 100) {
+    return 'Alennuksen pitää olla 1–100 %.'
+  }
+  if (loppu < alku) {
+    return 'Päättymispäivä ei voi olla ennen alkamispäivää.'
+  }
+  return ''
+}
+
 const app = express()
 app.use(cors())
 app.use(express.json())
 
+// Hae kaikki kampanjat
 app.get('/api/kampanjat', (_req, res) => {
   res.json(kampanjat)
+})
+
+// Hae yksi kampanja
+app.get('/api/kampanjat/:id', (req, res) => {
+  const kampanja = kampanjat.find((k) => k.id === Number(req.params.id))
+  if (!kampanja) {
+    res.status(404).json({ virhe: 'Kampanjaa ei löytynyt.' })
+    return
+  }
+  res.json(kampanja)
+})
+
+// Lisää kampanja
+app.post('/api/kampanjat', (req, res) => {
+  const syote: KampanjaSyote = req.body
+  const virhe = tarkista(syote)
+  if (virhe) {
+    res.status(400).json({ virhe })
+    return
+  }
+
+  const uusi: Kampanja = {
+    id: seuraavaId++,
+    nimi: syote.nimi!.trim(),
+    tuote: syote.tuote!.trim(),
+    alennus: syote.alennus!,
+    alku: syote.alku!,
+    loppu: syote.loppu!,
+    lisatiedot: (syote.lisatiedot ?? '').trim().slice(0, 300),
+    hyvaksytty: false,
+  }
+  kampanjat.push(uusi)
+  res.status(201).json(uusi)
+})
+
+// Muokkaa kampanjaa
+app.put('/api/kampanjat/:id', (req, res) => {
+  const id = Number(req.params.id)
+  const vanha = kampanjat.find((k) => k.id === id)
+  if (!vanha) {
+    res.status(404).json({ virhe: 'Kampanjaa ei löytynyt.' })
+    return
+  }
+
+  const syote: KampanjaSyote = req.body
+  const virhe = tarkista(syote)
+  if (virhe) {
+    res.status(400).json({ virhe })
+    return
+  }
+
+  const paivitetty: Kampanja = {
+    ...vanha,
+    nimi: syote.nimi!.trim(),
+    tuote: syote.tuote!.trim(),
+    alennus: syote.alennus!,
+    alku: syote.alku!,
+    loppu: syote.loppu!,
+    lisatiedot: (syote.lisatiedot ?? '').trim().slice(0, 300),
+    hyvaksytty: false,
+  }
+  kampanjat = kampanjat.map((k) => (k.id === id ? paivitetty : k))
+  res.json(paivitetty)
+})
+
+// Hyväksy kampanja
+app.patch('/api/kampanjat/:id/hyvaksy', (req, res) => {
+  const id = Number(req.params.id)
+  const kampanja = kampanjat.find((k) => k.id === id)
+  if (!kampanja) {
+    res.status(404).json({ virhe: 'Kampanjaa ei löytynyt.' })
+    return
+  }
+  kampanja.hyvaksytty = true
+  res.json(kampanja)
+})
+
+// Poista kampanja
+app.delete('/api/kampanjat/:id', (req, res) => {
+  const id = Number(req.params.id)
+  const loytyi = kampanjat.some((k) => k.id === id)
+  if (!loytyi) {
+    res.status(404).json({ virhe: 'Kampanjaa ei löytynyt.' })
+    return
+  }
+  kampanjat = kampanjat.filter((k) => k.id !== id)
+  res.status(204).end()
 })
 
 const PORTTI = 3001
