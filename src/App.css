@@ -362,3 +362,30 @@ input:focus {
     font-size: 1.4rem;
   }
 }
+button.tilasto {
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+
+button.tilasto:hover {
+  border-color: var(--vari);
+}
+
+.tilasto.aktiivinen {
+  border-color: var(--vari);
+  box-shadow: 0 0 0 3px var(--vari-vaalea);
+}
+
+.kortti-otsikko {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 1rem;
+}
+
+.kortti-otsikko h2 {
+  margin-bottom: 0;
+}

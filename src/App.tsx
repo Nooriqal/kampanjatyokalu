@@ -18,6 +18,8 @@ type Poistettu = {
 
 type Tila = 'Käynnissä' | 'Tulossa' | 'Päättynyt'
 
+type Suodatin = 'Kaikki' | Tila | 'Odottaa'
+
 const alkuKampanjat: Kampanja[] = [
   {
     id: 1,
@@ -98,6 +100,7 @@ function tarkista(
 
 function App() {
   const [kampanjat, setKampanjat] = useState<Kampanja[]>(alkuKampanjat)
+  const [suodatin, setSuodatin] = useState<Suodatin>('Kaikki')
 
   const [nimi, setNimi] = useState('')
   const [tuote, setTuote] = useState('')
@@ -115,6 +118,10 @@ function App() {
   const [muokAlku, setMuokAlku] = useState('')
   const [muokLoppu, setMuokLoppu] = useState('')
   const [muokVirhe, setMuokVirhe] = useState('')
+
+  function vaihdaSuodatin(uusi: Suodatin) {
+    setSuodatin(suodatin === uusi ? 'Kaikki' : uusi)
+  }
 
   function lisaaKampanja() {
     const viesti = tarkista(nimi, tuote, alennus, alku, loppu)
@@ -201,10 +208,24 @@ function App() {
   }
 
   const jarjestetyt = [...kampanjat].sort((a, b) => a.alku.localeCompare(b.alku))
+
+  const naytettavat = jarjestetyt.filter((k) => {
+    if (suodatin === 'Kaikki') return true
+    if (suodatin === 'Odottaa') return !k.hyvaksytty
+    return laskeTila(k) === suodatin
+  })
+
   const kaynnissa = kampanjat.filter((k) => laskeTila(k) === 'Käynnissä').length
   const tulossa = kampanjat.filter((k) => laskeTila(k) === 'Tulossa').length
   const paattyneet = kampanjat.filter((k) => laskeTila(k) === 'Päättynyt').length
   const odottaa = kampanjat.filter((k) => !k.hyvaksytty).length
+
+  const listanOtsikko =
+    suodatin === 'Kaikki'
+      ? 'Kaikki kampanjat'
+      : suodatin === 'Odottaa'
+        ? 'Odottaa hyväksyntää'
+        : suodatin
 
   return (
     <div className="app">
@@ -222,22 +243,34 @@ function App() {
         </div>
 
         <section className="tilastot">
-          <div className="tilasto">
+          <button
+            className={suodatin === 'Käynnissä' ? 'tilasto aktiivinen' : 'tilasto'}
+            onClick={() => vaihdaSuodatin('Käynnissä')}
+          >
             <span className="tilasto-luku">{kaynnissa}</span>
             <span className="tilasto-nimi">Käynnissä</span>
-          </div>
-          <div className="tilasto">
+          </button>
+          <button
+            className={suodatin === 'Tulossa' ? 'tilasto aktiivinen' : 'tilasto'}
+            onClick={() => vaihdaSuodatin('Tulossa')}
+          >
             <span className="tilasto-luku">{tulossa}</span>
             <span className="tilasto-nimi">Tulossa</span>
-          </div>
-          <div className="tilasto">
+          </button>
+          <button
+            className={suodatin === 'Päättynyt' ? 'tilasto aktiivinen' : 'tilasto'}
+            onClick={() => vaihdaSuodatin('Päättynyt')}
+          >
             <span className="tilasto-luku">{paattyneet}</span>
             <span className="tilasto-nimi">Päättyneet</span>
-          </div>
-          <div className="tilasto">
+          </button>
+          <button
+            className={suodatin === 'Odottaa' ? 'tilasto aktiivinen' : 'tilasto'}
+            onClick={() => vaihdaSuodatin('Odottaa')}
+          >
             <span className="tilasto-luku">{odottaa}</span>
             <span className="tilasto-nimi">Odottaa hyväksyntää</span>
-          </div>
+          </button>
         </section>
 
         <div className="ruudukko">
@@ -301,7 +334,16 @@ function App() {
           </section>
 
           <section className="kortti">
-            <h2>Kaikki kampanjat ({kampanjat.length})</h2>
+            <div className="kortti-otsikko">
+              <h2>
+                {listanOtsikko} ({naytettavat.length})
+              </h2>
+              {suodatin !== 'Kaikki' && (
+                <button className="painike-linkki" onClick={() => setSuodatin('Kaikki')}>
+                  Näytä kaikki
+                </button>
+              )}
+            </div>
 
             {poistettu && (
               <div className="ilmoitus">
@@ -314,12 +356,16 @@ function App() {
               </div>
             )}
 
-            {jarjestetyt.length === 0 && (
-              <p className="tyhja">Ei kampanjoita. Lisää ensimmäinen lomakkeella.</p>
+            {naytettavat.length === 0 && (
+              <p className="tyhja">
+                {suodatin === 'Kaikki'
+                  ? 'Ei kampanjoita. Lisää ensimmäinen lomakkeella.'
+                  : 'Ei kampanjoita tässä tilassa.'}
+              </p>
             )}
 
             <ul className="lista">
-              {jarjestetyt.map((kampanja) => {
+              {naytettavat.map((kampanja) => {
                 const tila = laskeTila(kampanja)
 
                 return (
