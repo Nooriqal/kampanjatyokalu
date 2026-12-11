@@ -8,6 +8,7 @@ type Kampanja = {
   alennus: number
   alku: string
   loppu: string
+  lisatiedot: string
   hyvaksytty: boolean
 }
 
@@ -28,6 +29,7 @@ const alkuKampanjat: Kampanja[] = [
     alennus: 20,
     alku: '2026-12-01',
     loppu: '2026-12-24',
+    lisatiedot: 'Hyllynpäätyesittely. Mainos asiakaslehdessä viikolla 49.',
     hyvaksytty: true,
   },
   {
@@ -37,6 +39,7 @@ const alkuKampanjat: Kampanja[] = [
     alennus: 15,
     alku: '2026-12-27',
     loppu: '2027-01-15',
+    lisatiedot: 'Toimittaja vahvistaa toimitusmäärän viikolla 51.',
     hyvaksytty: false,
   },
   {
@@ -46,6 +49,7 @@ const alkuKampanjat: Kampanja[] = [
     alennus: 25,
     alku: '2027-02-07',
     loppu: '2027-02-14',
+    lisatiedot: '',
     hyvaksytty: false,
   },
   {
@@ -55,6 +59,7 @@ const alkuKampanjat: Kampanja[] = [
     alennus: 30,
     alku: '2026-11-20',
     loppu: '2026-11-30',
+    lisatiedot: '',
     hyvaksytty: true,
   },
 ]
@@ -91,7 +96,7 @@ function tarkista(
   alku: string,
   loppu: string,
 ): string {
-  if (!nimi || !tuote || !alennus || !alku || !loppu) return 'Täytä kaikki kentät.'
+  if (!nimi || !tuote || !alennus || !alku || !loppu) return 'Täytä kaikki pakolliset kentät.'
   const luku = Number(alennus)
   if (luku < 1 || luku > 100) return 'Alennuksen pitää olla 1–100 %.'
   if (loppu < alku) return 'Päättymispäivä ei voi olla ennen alkamispäivää.'
@@ -107,6 +112,7 @@ function App() {
   const [alennus, setAlennus] = useState('')
   const [alku, setAlku] = useState('')
   const [loppu, setLoppu] = useState('')
+  const [lisatiedot, setLisatiedot] = useState('')
   const [virhe, setVirhe] = useState('')
 
   const [poistettu, setPoistettu] = useState<Poistettu | null>(null)
@@ -117,6 +123,7 @@ function App() {
   const [muokAlennus, setMuokAlennus] = useState('')
   const [muokAlku, setMuokAlku] = useState('')
   const [muokLoppu, setMuokLoppu] = useState('')
+  const [muokLisatiedot, setMuokLisatiedot] = useState('')
   const [muokVirhe, setMuokVirhe] = useState('')
 
   function vaihdaSuodatin(uusi: Suodatin) {
@@ -137,6 +144,7 @@ function App() {
       alennus: Number(alennus),
       alku,
       loppu,
+      lisatiedot: lisatiedot.trim(),
       hyvaksytty: false,
     }
     setKampanjat([...kampanjat, uusi])
@@ -146,6 +154,7 @@ function App() {
     setAlennus('')
     setAlku('')
     setLoppu('')
+    setLisatiedot('')
     setVirhe('')
   }
 
@@ -175,6 +184,7 @@ function App() {
     setMuokAlennus(String(kampanja.alennus))
     setMuokAlku(kampanja.alku)
     setMuokLoppu(kampanja.loppu)
+    setMuokLisatiedot(kampanja.lisatiedot)
     setMuokVirhe('')
   }
 
@@ -195,6 +205,7 @@ function App() {
               alennus: Number(muokAlennus),
               alku: muokAlku,
               loppu: muokLoppu,
+              lisatiedot: muokLisatiedot.trim(),
               hyvaksytty: false,
             }
           : k,
@@ -325,6 +336,19 @@ function App() {
                 </label>
               </div>
 
+              <label>
+                <span>
+                  Lisätiedot <span className="valinnainen">(valinnainen)</span>
+                </span>
+                <textarea
+                  rows={3}
+                  maxLength={300}
+                  placeholder="Esim. hyllypaikka, mainosmateriaali, toimitusmäärä"
+                  value={lisatiedot}
+                  onChange={(e) => setLisatiedot(e.target.value)}
+                />
+              </label>
+
               {virhe && <p className="virhe">{virhe}</p>}
 
               <button type="submit" className="painike-paa">
@@ -400,6 +424,13 @@ function App() {
                           value={muokLoppu}
                           onChange={(e) => setMuokLoppu(e.target.value)}
                         />
+                        <textarea
+                          rows={2}
+                          maxLength={300}
+                          placeholder="Lisätiedot"
+                          value={muokLisatiedot}
+                          onChange={(e) => setMuokLisatiedot(e.target.value)}
+                        />
                         {muokVirhe && <p className="virhe">{muokVirhe}</p>}
                         <div className="toiminnot">
                           <button className="painike-paa" onClick={tallennaMuokkaus}>
@@ -420,6 +451,9 @@ function App() {
                           <span className="rivi-aika">
                             {suomeksi(kampanja.alku)} – {suomeksi(kampanja.loppu)}
                           </span>
+                          {kampanja.lisatiedot && (
+                            <span className="rivi-lisatiedot">{kampanja.lisatiedot}</span>
+                          )}
                         </div>
                         <div className="merkit">
                           <span className={tilaLuokka[tila]}>{tila}</span>
