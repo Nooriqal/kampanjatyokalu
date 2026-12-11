@@ -8,6 +8,11 @@ type Kampanja = {
   loppu: string
 }
 
+type Poistettu = {
+  kampanja: Kampanja
+  paikka: number
+}
+
 const alkuKampanjat: Kampanja[] = [
   { id: 1, nimi: 'Joulukampanja', alku: '2026-12-01', loppu: '2026-12-24' },
   { id: 2, nimi: 'Alennusmyynti', alku: '2026-12-27', loppu: '2027-01-15' },
@@ -19,6 +24,7 @@ function App() {
   const [nimi, setNimi] = useState('')
   const [alku, setAlku] = useState('')
   const [loppu, setLoppu] = useState('')
+  const [poistettu, setPoistettu] = useState<Poistettu | null>(null)
 
   function lisaaKampanja() {
     if (!nimi || !alku || !loppu) return
@@ -32,7 +38,18 @@ function App() {
   }
 
   function poistaKampanja(id: number) {
+    const paikka = kampanjat.findIndex((k) => k.id === id)
+    setPoistettu({ kampanja: kampanjat[paikka], paikka })
     setKampanjat(kampanjat.filter((k) => k.id !== id))
+  }
+
+  function kumoaPoisto() {
+    if (!poistettu) return
+
+    const uusiLista = [...kampanjat]
+    uusiLista.splice(poistettu.paikka, 0, poistettu.kampanja)
+    setKampanjat(uusiLista)
+    setPoistettu(null)
   }
 
   return (
@@ -68,6 +85,14 @@ function App() {
       </form>
 
       <h2>Kampanjat</h2>
+
+      {poistettu && (
+        <p>
+          Poistettu: <strong>{poistettu.kampanja.nimi}</strong>{' '}
+          <button onClick={kumoaPoisto}>Kumoa</button>
+        </p>
+      )}
+
       <ul className="kampanjalista">
         {kampanjat.map((kampanja) => (
           <li key={kampanja.id}>
