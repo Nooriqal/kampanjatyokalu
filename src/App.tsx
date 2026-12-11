@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import './App.css'
 
 type Kampanja = {
@@ -106,6 +106,7 @@ function tarkista(
 function App() {
   const [kampanjat, setKampanjat] = useState<Kampanja[]>(alkuKampanjat)
   const [suodatin, setSuodatin] = useState<Suodatin>('Kaikki')
+  const listaRef = useRef<HTMLElement>(null)
 
   const [nimi, setNimi] = useState('')
   const [tuote, setTuote] = useState('')
@@ -128,6 +129,7 @@ function App() {
 
   function vaihdaSuodatin(uusi: Suodatin) {
     setSuodatin(suodatin === uusi ? 'Kaikki' : uusi)
+    listaRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
   }
 
   function lisaaKampanja() {
@@ -357,7 +359,7 @@ function App() {
             </form>
           </section>
 
-          <section className="kortti">
+          <section className="kortti" ref={listaRef}>
             <div className="kortti-otsikko">
               <h2>
                 {listanOtsikko} ({naytettavat.length})

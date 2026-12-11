@@ -424,3 +424,6 @@ textarea:focus {
 .muokkaus textarea {
   width: 100%;
 }
+.kortti {
+  scroll-margin-top: 1rem;
+}
