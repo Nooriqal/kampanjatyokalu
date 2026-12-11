@@ -58,7 +58,7 @@
 
 .tilastot {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(4, 1fr);
   gap: 1rem;
 }
 
@@ -294,4 +294,58 @@ input:focus {
   .rivi {
     flex-wrap: wrap;
   }
+}
+.lomake-rivi {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1rem;
+}
+
+.rivi {
+  flex-wrap: wrap;
+}
+
+.rivi-tiedot {
+  min-width: 12rem;
+}
+
+.rivi-tuote {
+  font-size: 0.875rem;
+}
+
+.alennus {
+  font-weight: 700;
+  color: var(--vari);
+}
+
+.merkit {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 0.3rem;
+}
+
+.tila-odottaa {
+  background: #fffaeb;
+  color: #b54708;
+  border: 1px solid #fedf89;
+}
+
+.tila-hyvaksytty {
+  background: transparent;
+  color: #067647;
+  border: 1px solid #abefc6;
+}
+
+.muokkaus .virhe {
+  width: 100%;
+}
+
+.muokkaus .kapea {
+  width: 5rem;
+  flex: none;
+}
+.rivi > .toiminnot {
+  width: 100%;
+  justify-content: flex-end;
 }
