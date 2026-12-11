@@ -485,3 +485,100 @@ textarea:focus {
     grid-template-columns: 6rem 1fr;
   }
 }
+.rivi-myynti {
+  font-size: 0.8rem;
+  color: var(--teksti-heikko);
+}
+
+.myynti {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  padding: 1rem;
+  margin-bottom: 1.5rem;
+  border: 1px solid var(--reuna);
+  border-radius: 10px;
+}
+
+.myynti-luvut {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 0.5rem;
+}
+
+.myynti-luvut div {
+  display: flex;
+  flex-direction: column;
+}
+
+.myynti-luku {
+  font-size: 1.4rem;
+  font-weight: 700;
+}
+
+.myynti-nimi {
+  font-size: 0.8rem;
+  color: var(--teksti-heikko);
+}
+
+.palkki {
+  height: 10px;
+  background: #eef0f3;
+  border-radius: 999px;
+  overflow: hidden;
+}
+
+.palkki-taytto {
+  height: 100%;
+  background: var(--vari);
+  border-radius: 999px;
+  transition: width 0.3s;
+}
+
+.palkki-teksti {
+  font-size: 0.85rem;
+  color: var(--teksti-heikko);
+}
+
+.myynti-kirjaus {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.myynti-kirjaus input {
+  flex: 1;
+  min-width: 0;
+}
+
+.loppuunmyyty {
+  font-weight: 600;
+  color: #067647;
+}
+.hinta-vanha {
+  text-decoration: line-through;
+  color: var(--teksti-heikko);
+  font-weight: 400;
+}
+
+.hinnat,
+.euro-luvut {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.5rem;
+}
+
+.hinnat {
+  padding-bottom: 0.75rem;
+  border-bottom: 1px solid var(--reuna);
+}
+
+.euro-luvut {
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--reuna);
+}
+
+.hinnat div,
+.euro-luvut div {
+  display: flex;
+  flex-direction: column;
+}

@@ -4,20 +4,25 @@ export type Kampanja = {
   id: number
   nimi: string
   tuote: string
+  hintaSentteina: number
   alennus: number
   alku: string
   loppu: string
   lisatiedot: string
+  era: number
+  myyty: number
   hyvaksytty: boolean
 }
 
 export type KampanjaSyote = {
   nimi: string
   tuote: string
+  hintaSentteina: number
   alennus: number
   alku: string
   loppu: string
   lisatiedot: string
+  era: number
 }
 
 async function pyynto<T>(polku: string, asetukset?: RequestInit): Promise<T> {
@@ -60,6 +65,13 @@ export function muokkaaKampanjaa(id: number, syote: KampanjaSyote) {
 
 export function hyvaksyKampanja(id: number) {
   return pyynto<Kampanja>(`/api/kampanjat/${id}/hyvaksy`, { method: 'PATCH' })
+}
+
+export function kirjaaMyynti(id: number, maara: number) {
+  return pyynto<Kampanja>(`/api/kampanjat/${id}/myynti`, {
+    method: 'PATCH',
+    body: JSON.stringify({ maara }),
+  })
 }
 
 export function poistaKampanja(id: number) {

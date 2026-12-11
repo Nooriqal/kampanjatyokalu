@@ -18,6 +18,20 @@ const tilaLuokka: Record<Tila, string> = {
   'Päättynyt': 'tila tila-paattynyt',
 }
 
+const euroMuoto = new Intl.NumberFormat('fi-FI', { style: 'currency', currency: 'EUR' })
+
+function euroina(sentit: number): string {
+  return euroMuoto.format(sentit / 100)
+}
+
+function kampanjahinta(kampanja: Kampanja): number {
+  return Math.round((kampanja.hintaSentteina * (100 - kampanja.alennus)) / 100)
+}
+
+function sentteina(euroTeksti: string): number {
+  return Math.round(Number(euroTeksti.replace(',', '.')) * 100)
+}
+
 function tanaan(): string {
   const d = new Date()
   const kuukausi = String(d.getMonth() + 1).padStart(2, '0')
@@ -42,16 +56,28 @@ function laskeTila(kampanja: Kampanja): Tila {
   return 'Käynnissä'
 }
 
+function myyntiProsentti(kampanja: Kampanja): number {
+  if (kampanja.era === 0) return 0
+  return Math.round((kampanja.myyty / kampanja.era) * 100)
+}
+
 function tarkista(
   nimi: string,
   tuote: string,
+  hinta: string,
   alennus: string,
   alku: string,
   loppu: string,
+  era: string,
 ): string {
-  if (!nimi || !tuote || !alennus || !alku || !loppu) return 'Täytä kaikki pakolliset kentät.'
+  if (!nimi || !tuote || !hinta || !alennus || !alku || !loppu || !era) {
+    return 'Täytä kaikki pakolliset kentät.'
+  }
+  if (!(sentteina(hinta) >= 1)) return 'Hinnan pitää olla yli 0 €.'
   const luku = Number(alennus)
   if (luku < 1 || luku > 100) return 'Alennuksen pitää olla 1–100 %.'
+  const eraLuku = Number(era)
+  if (!Number.isInteger(eraLuku) || eraLuku < 1) return 'Kampanjaerän pitää olla vähintään 1 kpl.'
   if (loppu < alku) return 'Päättymispäivä ei voi olla ennen alkamispäivää.'
   return ''
 }
@@ -70,7 +96,9 @@ function App() {
 
   const [nimi, setNimi] = useState('')
   const [tuote, setTuote] = useState('')
+  const [hinta, setHinta] = useState('')
   const [alennus, setAlennus] = useState('')
+  const [era, setEra] = useState('')
   const [alku, setAlku] = useState('')
   const [loppu, setLoppu] = useState('')
   const [lisatiedot, setLisatiedot] = useState('')
@@ -81,11 +109,16 @@ function App() {
   const [muokattavaId, setMuokattavaId] = useState<number | null>(null)
   const [muokNimi, setMuokNimi] = useState('')
   const [muokTuote, setMuokTuote] = useState('')
+  const [muokHinta, setMuokHinta] = useState('')
   const [muokAlennus, setMuokAlennus] = useState('')
+  const [muokEra, setMuokEra] = useState('')
   const [muokAlku, setMuokAlku] = useState('')
   const [muokLoppu, setMuokLoppu] = useState('')
   const [muokLisatiedot, setMuokLisatiedot] = useState('')
   const [muokVirhe, setMuokVirhe] = useState('')
+
+  const [myyntiMaara, setMyyntiMaara] = useState('')
+  const [myyntiVirhe, setMyyntiVirhe] = useState('')
 
   useEffect(() => {
     api
@@ -105,6 +138,8 @@ function App() {
   function avaaKampanja(id: number) {
     setValittuId(id)
     setMuokattavaId(null)
+    setMyyntiMaara('')
+    setMyyntiVirhe('')
     window.scrollTo({ top: 0 })
   }
 
@@ -114,8 +149,12 @@ function App() {
     window.scrollTo({ top: 0 })
   }
 
+  function korvaaKampanja(paivitetty: Kampanja) {
+    setKampanjat(kampanjat.map((k) => (k.id === paivitetty.id ? paivitetty : k)))
+  }
+
   async function lisaaKampanja() {
-    const viesti = tarkista(nimi, tuote, alennus, alku, loppu)
+    const viesti = tarkista(nimi, tuote, hinta, alennus, alku, loppu, era)
     if (viesti) {
       setVirhe(viesti)
       return
@@ -125,16 +164,20 @@ function App() {
       const uusi = await api.lisaaKampanja({
         nimi,
         tuote,
+        hintaSentteina: sentteina(hinta),
         alennus: Number(alennus),
         alku,
         loppu,
         lisatiedot,
+        era: Number(era),
       })
       setKampanjat([...kampanjat, uusi])
 
       setNimi('')
       setTuote('')
+      setHinta('')
       setAlennus('')
+      setEra('')
       setAlku('')
       setLoppu('')
       setLisatiedot('')
@@ -146,10 +189,25 @@ function App() {
 
   async function hyvaksyKampanja(id: number) {
     try {
-      const paivitetty = await api.hyvaksyKampanja(id)
-      setKampanjat(kampanjat.map((k) => (k.id === id ? paivitetty : k)))
+      korvaaKampanja(await api.hyvaksyKampanja(id))
     } catch (e) {
       setYleisVirhe(virheViesti(e))
+    }
+  }
+
+  async function kirjaaMyynti(id: number) {
+    const maara = Number(myyntiMaara)
+    if (!Number.isInteger(maara) || maara < 1) {
+      setMyyntiVirhe('Anna myyty määrä (vähintään 1 kpl).')
+      return
+    }
+
+    try {
+      korvaaKampanja(await api.kirjaaMyynti(id, maara))
+      setMyyntiMaara('')
+      setMyyntiVirhe('')
+    } catch (e) {
+      setMyyntiVirhe(virheViesti(e))
     }
   }
 
@@ -175,11 +233,16 @@ function App() {
       let palautettu = await api.lisaaKampanja({
         nimi: kampanja.nimi,
         tuote: kampanja.tuote,
+        hintaSentteina: kampanja.hintaSentteina,
         alennus: kampanja.alennus,
         alku: kampanja.alku,
         loppu: kampanja.loppu,
         lisatiedot: kampanja.lisatiedot,
+        era: kampanja.era,
       })
+      if (kampanja.myyty > 0) {
+        palautettu = await api.kirjaaMyynti(palautettu.id, kampanja.myyty)
+      }
       if (kampanja.hyvaksytty) {
         palautettu = await api.hyvaksyKampanja(palautettu.id)
       }
@@ -197,7 +260,9 @@ function App() {
     setMuokattavaId(kampanja.id)
     setMuokNimi(kampanja.nimi)
     setMuokTuote(kampanja.tuote)
+    setMuokHinta((kampanja.hintaSentteina / 100).toFixed(2))
     setMuokAlennus(String(kampanja.alennus))
+    setMuokEra(String(kampanja.era))
     setMuokAlku(kampanja.alku)
     setMuokLoppu(kampanja.loppu)
     setMuokLisatiedot(kampanja.lisatiedot)
@@ -207,7 +272,15 @@ function App() {
   async function tallennaMuokkaus() {
     if (muokattavaId === null) return
 
-    const viesti = tarkista(muokNimi, muokTuote, muokAlennus, muokAlku, muokLoppu)
+    const viesti = tarkista(
+      muokNimi,
+      muokTuote,
+      muokHinta,
+      muokAlennus,
+      muokAlku,
+      muokLoppu,
+      muokEra,
+    )
     if (viesti) {
       setMuokVirhe(viesti)
       return
@@ -217,12 +290,14 @@ function App() {
       const paivitetty = await api.muokkaaKampanjaa(muokattavaId, {
         nimi: muokNimi,
         tuote: muokTuote,
+        hintaSentteina: sentteina(muokHinta),
         alennus: Number(muokAlennus),
         alku: muokAlku,
         loppu: muokLoppu,
         lisatiedot: muokLisatiedot,
+        era: Number(muokEra),
       })
-      setKampanjat(kampanjat.map((k) => (k.id === paivitetty.id ? paivitetty : k)))
+      korvaaKampanja(paivitetty)
       setMuokattavaId(null)
     } catch (e) {
       setMuokVirhe(virheViesti(e))
@@ -293,11 +368,29 @@ function App() {
       />
       <input
         type="number"
+        min="0.01"
+        step="0.01"
+        className="kapea"
+        title="Normaalihinta (€)"
+        value={muokHinta}
+        onChange={(e) => setMuokHinta(e.target.value)}
+      />
+      <input
+        type="number"
         min="1"
         max="100"
         className="kapea"
+        title="Alennus %"
         value={muokAlennus}
         onChange={(e) => setMuokAlennus(e.target.value)}
+      />
+      <input
+        type="number"
+        min="1"
+        className="kapea"
+        title="Kampanjaerä (kpl)"
+        value={muokEra}
+        onChange={(e) => setMuokEra(e.target.value)}
       />
       <input type="date" value={muokAlku} onChange={(e) => setMuokAlku(e.target.value)} />
       <input type="date" value={muokLoppu} onChange={(e) => setMuokLoppu(e.target.value)} />
@@ -359,10 +452,16 @@ function App() {
                   >
                     <span className="rivi-nimi">{kampanja.nimi}</span>
                     <span className="rivi-tuote">
-                      {kampanja.tuote} · <span className="alennus">−{kampanja.alennus} %</span>
+                      {kampanja.tuote} ·{' '}
+                      <span className="alennus">{euroina(kampanjahinta(kampanja))}</span>{' '}
+                      <span className="hinta-vanha">{euroina(kampanja.hintaSentteina)}</span> (−
+                      {kampanja.alennus} %)
                     </span>
                     <span className="rivi-aika">
                       {suomeksi(kampanja.alku)} – {suomeksi(kampanja.loppu)}
+                    </span>
+                    <span className="rivi-myynti">
+                      {kampanja.myyty} / {kampanja.era} kpl myyty
                     </span>
                   </button>
                   <div className="merkit">
@@ -406,7 +505,9 @@ function App() {
 
             <div className="sivun-otsikko">
               <h1>{valittu.nimi}</h1>
-              <p>{valittu.tuote}</p>
+              <p>
+                {valittu.tuote} · {suomeksi(valittu.alku)} – {suomeksi(valittu.loppu)}
+              </p>
             </div>
 
             <section className="kortti">
@@ -419,11 +520,82 @@ function App() {
                     {hyvaksyntaMerkki(valittu)}
                   </div>
 
+                  <div className="myynti">
+                    <div className="hinnat">
+                      <div>
+                        <span className="myynti-luku hinta-vanha">
+                          {euroina(valittu.hintaSentteina)}
+                        </span>
+                        <span className="myynti-nimi">Normaalihinta</span>
+                      </div>
+                      <div>
+                        <span className="myynti-luku alennus">
+                          {euroina(kampanjahinta(valittu))}
+                        </span>
+                        <span className="myynti-nimi">Kampanjahinta (−{valittu.alennus} %)</span>
+                      </div>
+                    </div>
+
+                    <div className="myynti-luvut">
+                      <div>
+                        <span className="myynti-luku">{valittu.era}</span>
+                        <span className="myynti-nimi">Kampanjaerä (kpl)</span>
+                      </div>
+                      <div>
+                        <span className="myynti-luku">{valittu.myyty}</span>
+                        <span className="myynti-nimi">Myyty (kpl)</span>
+                      </div>
+                      <div>
+                        <span className="myynti-luku">{valittu.era - valittu.myyty}</span>
+                        <span className="myynti-nimi">Jäljellä (kpl)</span>
+                      </div>
+                    </div>
+
+                    <div className="palkki">
+                      <div
+                        className="palkki-taytto"
+                        style={{ width: `${myyntiProsentti(valittu)}%` }}
+                      />
+                    </div>
+                    <p className="palkki-teksti">{myyntiProsentti(valittu)} % erästä myyty</p>
+
+                    <div className="euro-luvut">
+                      <div>
+                        <span className="myynti-luku">
+                          {euroina(kampanjahinta(valittu) * valittu.myyty)}
+                        </span>
+                        <span className="myynti-nimi">Myynti tähän mennessä</span>
+                      </div>
+                      <div>
+                        <span className="myynti-luku">
+                          {euroina(kampanjahinta(valittu) * valittu.era)}
+                        </span>
+                        <span className="myynti-nimi">Koko erän myyntitavoite</span>
+                      </div>
+                    </div>
+
+                    {valittu.myyty < valittu.era ? (
+                      <div className="myynti-kirjaus">
+                        <input
+                          type="number"
+                          min="1"
+                          placeholder="Myyty määrä (kpl)"
+                          value={myyntiMaara}
+                          onChange={(e) => setMyyntiMaara(e.target.value)}
+                        />
+                        <button className="painike-paa" onClick={() => kirjaaMyynti(valittu.id)}>
+                          Kirjaa myynti
+                        </button>
+                      </div>
+                    ) : (
+                      <p className="loppuunmyyty">Erä on myyty loppuun.</p>
+                    )}
+                    {myyntiVirhe && <p className="virhe">{myyntiVirhe}</p>}
+                  </div>
+
                   <dl className="tiedot">
                     <dt>Tuote</dt>
                     <dd>{valittu.tuote}</dd>
-                    <dt>Alennus</dt>
-                    <dd className="alennus">−{valittu.alennus} %</dd>
                     <dt>Alkaa</dt>
                     <dd>{suomeksi(valittu.alku)}</dd>
                     <dt>Päättyy</dt>
@@ -484,13 +656,25 @@ function App() {
                     />
                   </label>
 
+                  <label>
+                    Tuote
+                    <input
+                      placeholder="Esim. Fazerin sininen 200 g"
+                      value={tuote}
+                      onChange={(e) => setTuote(e.target.value)}
+                    />
+                  </label>
+
                   <div className="lomake-rivi">
                     <label>
-                      Tuote
+                      Normaalihinta (€)
                       <input
-                        placeholder="Esim. Fazerin sininen"
-                        value={tuote}
-                        onChange={(e) => setTuote(e.target.value)}
+                        type="number"
+                        min="0.01"
+                        step="0.01"
+                        placeholder="3.49"
+                        value={hinta}
+                        onChange={(e) => setHinta(e.target.value)}
                       />
                     </label>
                     <label>
@@ -505,6 +689,17 @@ function App() {
                       />
                     </label>
                   </div>
+
+                  <label>
+                    Kampanjaerä (kpl)
+                    <input
+                      type="number"
+                      min="1"
+                      placeholder="500"
+                      value={era}
+                      onChange={(e) => setEra(e.target.value)}
+                    />
+                  </label>
 
                   <div className="lomake-rivi">
                     <label>
