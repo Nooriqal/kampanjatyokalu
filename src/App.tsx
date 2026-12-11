@@ -1,16 +1,7 @@
 import { useEffect, useState } from 'react'
 import './App.css'
-
-type Kampanja = {
-  id: number
-  nimi: string
-  tuote: string
-  alennus: number
-  alku: string
-  loppu: string
-  lisatiedot: string
-  hyvaksytty: boolean
-}
+import * as api from './api'
+import type { Kampanja } from './api'
 
 type Poistettu = {
   kampanja: Kampanja
@@ -20,49 +11,6 @@ type Poistettu = {
 type Tila = 'Käynnissä' | 'Tulossa' | 'Päättynyt'
 
 type Suodatin = 'Kaikki' | Tila | 'Odottaa'
-
-const alkuKampanjat: Kampanja[] = [
-  {
-    id: 1,
-    nimi: 'Joulukampanja',
-    tuote: 'Fazerin sininen 200 g',
-    alennus: 20,
-    alku: '2026-12-01',
-    loppu: '2026-12-24',
-    lisatiedot: 'Hyllynpäätyesittely. Mainos asiakaslehdessä viikolla 49.',
-    hyvaksytty: true,
-  },
-  {
-    id: 2,
-    nimi: 'Tammikuun ale',
-    tuote: 'Valio Oltermanni 900 g',
-    alennus: 15,
-    alku: '2026-12-27',
-    loppu: '2027-01-15',
-    lisatiedot: 'Toimittaja vahvistaa toimitusmäärän viikolla 51.',
-    hyvaksytty: false,
-  },
-  {
-    id: 3,
-    nimi: 'Ystävänpäivä',
-    tuote: 'Marabou suklaalevy 180 g',
-    alennus: 25,
-    alku: '2027-02-07',
-    loppu: '2027-02-14',
-    lisatiedot: '',
-    hyvaksytty: false,
-  },
-  {
-    id: 4,
-    nimi: 'Black Friday',
-    tuote: 'Paulig Juhla Mokka 500 g',
-    alennus: 30,
-    alku: '2026-11-20',
-    loppu: '2026-11-30',
-    lisatiedot: '',
-    hyvaksytty: true,
-  },
-]
 
 const tilaLuokka: Record<Tila, string> = {
   'Käynnissä': 'tila tila-kaynnissa',
@@ -108,23 +56,15 @@ function tarkista(
   return ''
 }
 
-function App() {
-    const [kampanjat, setKampanjat] = useState<Kampanja[]>(() => {
-    try {
-      const tallennettu = localStorage.getItem('kampanjat')
-      return tallennettu ? JSON.parse(tallennettu) : alkuKampanjat
-    } catch {
-      return alkuKampanjat
-    }
-  })
+function virheViesti(e: unknown): string {
+  return e instanceof Error ? e.message : 'Jokin meni pieleen.'
+}
 
-  useEffect(() => {
-    try {
-      localStorage.setItem('kampanjat', JSON.stringify(kampanjat))
-    } catch {
-      // Tallennus ei onnistunut, mutta sovellus toimii silti
-    }
-  }, [kampanjat])
+function App() {
+  const [kampanjat, setKampanjat] = useState<Kampanja[]>([])
+  const [lataa, setLataa] = useState(true)
+  const [yleisVirhe, setYleisVirhe] = useState('')
+
   const [suodatin, setSuodatin] = useState<Suodatin>('Kaikki')
   const [valittuId, setValittuId] = useState<number | null>(null)
 
@@ -147,6 +87,14 @@ function App() {
   const [muokLisatiedot, setMuokLisatiedot] = useState('')
   const [muokVirhe, setMuokVirhe] = useState('')
 
+  useEffect(() => {
+    api
+      .haeKampanjat()
+      .then(setKampanjat)
+      .catch((e) => setYleisVirhe(virheViesti(e)))
+      .finally(() => setLataa(false))
+  }, [])
+
   function avaaNakyma(uusi: Suodatin) {
     setSuodatin(uusi)
     setValittuId(null)
@@ -166,52 +114,83 @@ function App() {
     window.scrollTo({ top: 0 })
   }
 
-  function lisaaKampanja() {
+  async function lisaaKampanja() {
     const viesti = tarkista(nimi, tuote, alennus, alku, loppu)
     if (viesti) {
       setVirhe(viesti)
       return
     }
 
-    const uusi: Kampanja = {
-      id: Date.now(),
-      nimi,
-      tuote,
-      alennus: Number(alennus),
-      alku,
-      loppu,
-      lisatiedot: lisatiedot.trim(),
-      hyvaksytty: false,
+    try {
+      const uusi = await api.lisaaKampanja({
+        nimi,
+        tuote,
+        alennus: Number(alennus),
+        alku,
+        loppu,
+        lisatiedot,
+      })
+      setKampanjat([...kampanjat, uusi])
+
+      setNimi('')
+      setTuote('')
+      setAlennus('')
+      setAlku('')
+      setLoppu('')
+      setLisatiedot('')
+      setVirhe('')
+    } catch (e) {
+      setVirhe(virheViesti(e))
     }
-    setKampanjat([...kampanjat, uusi])
-
-    setNimi('')
-    setTuote('')
-    setAlennus('')
-    setAlku('')
-    setLoppu('')
-    setLisatiedot('')
-    setVirhe('')
   }
 
-  function hyvaksyKampanja(id: number) {
-    setKampanjat(kampanjat.map((k) => (k.id === id ? { ...k, hyvaksytty: true } : k)))
+  async function hyvaksyKampanja(id: number) {
+    try {
+      const paivitetty = await api.hyvaksyKampanja(id)
+      setKampanjat(kampanjat.map((k) => (k.id === id ? paivitetty : k)))
+    } catch (e) {
+      setYleisVirhe(virheViesti(e))
+    }
   }
 
-  function poistaKampanja(id: number) {
+  async function poistaKampanja(id: number) {
     const paikka = kampanjat.findIndex((k) => k.id === id)
-    setPoistettu({ kampanja: kampanjat[paikka], paikka })
-    setKampanjat(kampanjat.filter((k) => k.id !== id))
-    if (valittuId === id) suljeKampanja()
+    const kampanja = kampanjat[paikka]
+
+    try {
+      await api.poistaKampanja(id)
+      setPoistettu({ kampanja, paikka })
+      setKampanjat(kampanjat.filter((k) => k.id !== id))
+      if (valittuId === id) suljeKampanja()
+    } catch (e) {
+      setYleisVirhe(virheViesti(e))
+    }
   }
 
-  function kumoaPoisto() {
+  async function kumoaPoisto() {
     if (!poistettu) return
+    const { kampanja, paikka } = poistettu
 
-    const uusiLista = [...kampanjat]
-    uusiLista.splice(poistettu.paikka, 0, poistettu.kampanja)
-    setKampanjat(uusiLista)
-    setPoistettu(null)
+    try {
+      let palautettu = await api.lisaaKampanja({
+        nimi: kampanja.nimi,
+        tuote: kampanja.tuote,
+        alennus: kampanja.alennus,
+        alku: kampanja.alku,
+        loppu: kampanja.loppu,
+        lisatiedot: kampanja.lisatiedot,
+      })
+      if (kampanja.hyvaksytty) {
+        palautettu = await api.hyvaksyKampanja(palautettu.id)
+      }
+
+      const uusiLista = [...kampanjat]
+      uusiLista.splice(paikka, 0, palautettu)
+      setKampanjat(uusiLista)
+      setPoistettu(null)
+    } catch (e) {
+      setYleisVirhe(virheViesti(e))
+    }
   }
 
   function aloitaMuokkaus(kampanja: Kampanja) {
@@ -225,30 +204,29 @@ function App() {
     setMuokVirhe('')
   }
 
-  function tallennaMuokkaus() {
+  async function tallennaMuokkaus() {
+    if (muokattavaId === null) return
+
     const viesti = tarkista(muokNimi, muokTuote, muokAlennus, muokAlku, muokLoppu)
     if (viesti) {
       setMuokVirhe(viesti)
       return
     }
 
-    setKampanjat(
-      kampanjat.map((k) =>
-        k.id === muokattavaId
-          ? {
-              ...k,
-              nimi: muokNimi,
-              tuote: muokTuote,
-              alennus: Number(muokAlennus),
-              alku: muokAlku,
-              loppu: muokLoppu,
-              lisatiedot: muokLisatiedot.trim(),
-              hyvaksytty: false,
-            }
-          : k,
-      ),
-    )
-    setMuokattavaId(null)
+    try {
+      const paivitetty = await api.muokkaaKampanjaa(muokattavaId, {
+        nimi: muokNimi,
+        tuote: muokTuote,
+        alennus: Number(muokAlennus),
+        alku: muokAlku,
+        loppu: muokLoppu,
+        lisatiedot: muokLisatiedot,
+      })
+      setKampanjat(kampanjat.map((k) => (k.id === paivitetty.id ? paivitetty : k)))
+      setMuokattavaId(null)
+    } catch (e) {
+      setMuokVirhe(virheViesti(e))
+    }
   }
 
   function peruutaMuokkaus() {
@@ -355,7 +333,9 @@ function App() {
         </div>
       )}
 
-      {naytettavat.length === 0 && (
+      {lataa && <p className="tyhja">Ladataan kampanjoita…</p>}
+
+      {!lataa && naytettavat.length === 0 && (
         <p className="tyhja">
           {suodatin === 'Kaikki'
             ? 'Ei kampanjoita. Lisää ensimmäinen lomakkeella.'
@@ -409,6 +389,15 @@ function App() {
       </header>
 
       <main className="sisalto">
+        {yleisVirhe && (
+          <p className="virhe">
+            {yleisVirhe}{' '}
+            <button className="painike-linkki" onClick={() => setYleisVirhe('')}>
+              Sulje
+            </button>
+          </p>
+        )}
+
         {valittu ? (
           <>
             <button className="takaisin" onClick={suljeKampanja}>
