@@ -26,6 +26,11 @@ function App() {
   const [loppu, setLoppu] = useState('')
   const [poistettu, setPoistettu] = useState<Poistettu | null>(null)
 
+  const [muokattavaId, setMuokattavaId] = useState<number | null>(null)
+  const [muokNimi, setMuokNimi] = useState('')
+  const [muokAlku, setMuokAlku] = useState('')
+  const [muokLoppu, setMuokLoppu] = useState('')
+
   function lisaaKampanja() {
     if (!nimi || !alku || !loppu) return
 
@@ -50,6 +55,30 @@ function App() {
     uusiLista.splice(poistettu.paikka, 0, poistettu.kampanja)
     setKampanjat(uusiLista)
     setPoistettu(null)
+  }
+
+  function aloitaMuokkaus(kampanja: Kampanja) {
+    setMuokattavaId(kampanja.id)
+    setMuokNimi(kampanja.nimi)
+    setMuokAlku(kampanja.alku)
+    setMuokLoppu(kampanja.loppu)
+  }
+
+  function tallennaMuokkaus() {
+    if (!muokNimi || !muokAlku || !muokLoppu) return
+
+    setKampanjat(
+      kampanjat.map((k) =>
+        k.id === muokattavaId
+          ? { ...k, nimi: muokNimi, alku: muokAlku, loppu: muokLoppu }
+          : k,
+      ),
+    )
+    setMuokattavaId(null)
+  }
+
+  function peruutaMuokkaus() {
+    setMuokattavaId(null)
   }
 
   return (
@@ -96,8 +125,29 @@ function App() {
       <ul className="kampanjalista">
         {kampanjat.map((kampanja) => (
           <li key={kampanja.id}>
-            <strong>{kampanja.nimi}</strong>: {kampanja.alku} – {kampanja.loppu}{' '}
-            <button onClick={() => poistaKampanja(kampanja.id)}>Poista</button>
+            {muokattavaId === kampanja.id ? (
+              <>
+                <input value={muokNimi} onChange={(e) => setMuokNimi(e.target.value)} />
+                <input
+                  type="date"
+                  value={muokAlku}
+                  onChange={(e) => setMuokAlku(e.target.value)}
+                />
+                <input
+                  type="date"
+                  value={muokLoppu}
+                  onChange={(e) => setMuokLoppu(e.target.value)}
+                />
+                <button onClick={tallennaMuokkaus}>Tallenna</button>{' '}
+                <button onClick={peruutaMuokkaus}>Peruuta</button>
+              </>
+            ) : (
+              <>
+                <strong>{kampanja.nimi}</strong>: {kampanja.alku} – {kampanja.loppu}{' '}
+                <button onClick={() => aloitaMuokkaus(kampanja)}>Muokkaa</button>{' '}
+                <button onClick={() => poistaKampanja(kampanja.id)}>Poista</button>
+              </>
+            )}
           </li>
         ))}
       </ul>
